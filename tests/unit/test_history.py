@@ -265,8 +265,8 @@ class TestApiKey:
     """The library could not send a key at all until 2026-09-23.
 
     That capped the official SDK at the anonymous window, seven days of
-    history and the unauthenticated rate limit, so a paying customer had to
-    drop to raw HTTP to use what they had bought. These pin it shut.
+    history and the unauthenticated rate limit, so a caller with a key had to
+    drop to raw HTTP to use it. These pin it shut.
     """
 
     def _capture(self, seen):

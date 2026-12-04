@@ -6,11 +6,10 @@ Run it:
     python -m themeparks.backfill "Disneyland Park"       # same thing
 
 WHY THIS IS IN THE PACKAGE RATHER THAN AN EXAMPLE TO COPY. It used to be
-`examples/backfill.py` on GitHub, linked from the docs. The first paying customer
-followed that link and had to work out that the library needed installing, then
-what the arguments were, then read a traceback. Every one of those is a wall
-between someone who has paid for the archive and the archive. A recipe you have
-to reconstruct is not a recipe; this is one command.
+`examples/backfill.py` on GitHub, linked from the docs. Anyone following that
+link had to work out that the library needed installing, then what the arguments
+were, then read a traceback. Every one of those is a wall between a user and the
+archive. A recipe you have to reconstruct is not a recipe; this is one command.
 
 What it does that is easy to get wrong by hand:
 

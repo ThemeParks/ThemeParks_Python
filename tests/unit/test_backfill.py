@@ -1,15 +1,14 @@
 """The packaged backfill command, driven against a stub client.
 
-WHY THIS EXISTS, AND WHY IT FAILED ONCE ALREADY. This is the first code a paying
-customer runs. Nothing tested it until 2026-09-28, when the first real customer
-hit a nine-frame traceback on their first attempt: the range started at
-`span.archive_from` (what the archive holds) while their Pro key reached back 400
-days, so the FIRST request was refused.
+WHY THIS EXISTS, AND WHY IT FAILED ONCE ALREADY. This is the first code many
+users run. It once had no tests, and a first run ended in a nine-frame
+traceback: the range started at `span.archive_from` (what the archive holds)
+while the key reached back 400 days, so the FIRST request was refused.
 
 Then the first version of these tests PASSED against a broken fix. The recovery
 read `earliestAllowedDate` off the top level of the error body; the API nests it
-under `error`. The fixture had been built from the formatted text in the
-customer's traceback rather than from a real response, so the code and the test
+under `error`. The fixture had been built from the formatted text in that
+traceback rather than from a real response, so the code and the test
 shared one wrong assumption and agreed with each other. It shipped doing nothing.
 
 So the body below is captured from production verbatim, and TestFixtureIsReal

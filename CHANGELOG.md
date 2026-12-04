@@ -300,9 +300,9 @@ differences being today's row, which grows as the day elapses.
 ### Added
 
 - **`themeparks-backfill`: the archive download as a command.** It was an example
-  to copy off GitHub. The first paying customer followed that link and had to
-  work out that the library needed installing, then what the arguments were,
-  then read a traceback. Now:
+  to copy off GitHub. Anyone following that link had to work out that the
+  library needed installing, then what the arguments were, then read a
+  traceback. Now:
 
   ```bash
   pip install themeparks

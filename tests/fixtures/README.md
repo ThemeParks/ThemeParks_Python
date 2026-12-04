@@ -9,8 +9,7 @@ this project keeps repeating.
 On 2026-09-28 a 403-recovery fix shipped doing nothing. Its tests passed because
 the fixture was built from the *formatted text of a traceback* rather than from a
 response body, so the code and the test were wrong together and agreed with each
-other. The memory note for that pattern is `self-confirming-harness`, and it was
-its fifth occurrence in one day.
+other.
 
 A fixture the author of the code also invented proves only that the two are
 consistent. A fixture taken from the real thing can disagree.
