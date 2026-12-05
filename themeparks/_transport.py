@@ -139,8 +139,8 @@ def _headers(user_agent: str, api_key: str | None) -> dict[str, str]:
 
     The SDK could not send a key at all until 2026-09-23, which meant the
     official library could reach only the anonymous window: seven days of
-    history and the unauthenticated rate limit. A paying customer had to drop
-    to raw HTTP to use what they had bought.
+    history and the unauthenticated rate limit. A caller with a key had to drop
+    to raw HTTP to use it.
 
     `x-api-key` is the header the API documents. Nothing here logs or repeats
     the value.

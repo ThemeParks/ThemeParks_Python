@@ -1,7 +1,7 @@
 """`themeparks-backfill` over time: a date range, reruns that add new days, and
 only final days in the file.
 
-Three defects from one customer-style run of 4.0.1, each reproduced before it
+Three defects from one end-to-end run of 4.0.1, each reproduced before it
 was fixed:
 
 1. No way to ask for less than everything. A key that reaches the whole archive
