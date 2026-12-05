@@ -2,6 +2,11 @@ name: Release
 on:
   push:
     tags: ['v*']
+# Least privilege for the workflow token. A job that needs more asks for it
+# in its own permissions block.
+permissions:
+  contents: read
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -9,15 +14,43 @@ jobs:
       contents: write
       id-token: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Full history: the on-main check below needs the ancestry.
+          fetch-depth: 0
+      # A tag can be pushed on any commit, reviewed or not. Only a commit that
+      # is already on main may be published, so the check runs before anything
+      # is installed. HEAD is the tagged commit; the checkout above fetched the
+      # full history, and main is fetched again by name so the comparison does
+      # not depend on which refs that checkout happened to bring.
+      - name: Tagged commit must be on main
+        run: |
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+          COMMIT=$(git rev-parse HEAD)
+          if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
+            echo "::error::$GITHUB_REF_NAME points at $COMMIT, which is not on main. Merge it first, then tag the merged commit."
+            exit 1
+          fi
+          echo "$GITHUB_REF_NAME ($COMMIT) is on main"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
+      # The tag is the only thing typed by hand, so it is the thing most likely
+      # to be wrong. Publishing 1.2.0 from a tag reading v1.3.0 would be silent.
+      - name: Tag must match pyproject.toml
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          echo "tag=$TAG pyproject.toml=$PKG"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "::error::tag $TAG does not match pyproject.toml $PKG"
+            exit 1
+          fi
       - run: pip install -e '.[dev]'
       - run: pytest tests/unit
       - run: pip install build
       - run: python -m build
-      - uses: pypa/gh-action-pypi-publish@release/v1
-      - uses: softprops/action-gh-release@v3
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           generate_release_notes: true
