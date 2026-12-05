@@ -3,16 +3,28 @@ on:
   schedule:
     - cron: '23 6 * * *'
   workflow_dispatch:
+# Least privilege for the workflow token. A job that needs more asks for it
+# in its own permissions block.
+permissions:
+  contents: read
+
 jobs:
+  # TWO JOBS, deliberately. This one installs dependencies and runs the
+  # generator and the tests, so it gets a read-only token and no secrets. The
+  # drift bot's credentials exist only in the second job, which runs none of
+  # that code: it receives the generated file as an artifact.
   regenerate:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
-      issues: write
+      contents: read
+    outputs:
+      regen: ${{ steps.regen.outcome }}
+      smoke: ${{ steps.smoke.outcome }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
       - run: pip install -e '.[dev]'
@@ -31,6 +43,47 @@ jobs:
         if: steps.regen.outcome == 'success'
         continue-on-error: true
         run: pytest tests/live -v
+
+      # Uploaded whether or not it changed: the second job puts it over a
+      # clean checkout, and an unchanged file opens no PR.
+      - name: Hand the generated models to the PR job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: spec-drift-generated
+          path: themeparks/_generated/models.py
+          if-no-files-found: error
+          retention-days: 1
+
+  open-pr:
+    needs: regenerate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Downloaded OUTSIDE the checkout, then exactly one named file is copied
+      # in. Unpacking an artifact straight into the workspace would let
+      # whatever produced it write anywhere in it, .git included.
+      - name: Fetch the generated models
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: spec-drift-generated
+          path: ${{ runner.temp }}/spec-drift-generated
+
+      - name: Put the generated models in place
+        env:
+          GENERATED: ${{ runner.temp }}/spec-drift-generated
+        run: |
+          if [ ! -f "$GENERATED/models.py" ] || [ -L "$GENERATED/models.py" ]; then
+            echo "::error::the artifact has no regular file named models.py"
+            exit 1
+          fi
+          install -m 0644 "$GENERATED/models.py" themeparks/_generated/models.py
+          git status --short
+
       # The PR must not be opened with GITHUB_TOKEN. GitHub does not start
       # workflow runs from GITHUB_TOKEN-raised events, so a PR opened that way
       # never gets its required checks and can never be merged, however good
@@ -43,13 +96,13 @@ jobs:
       # that is not GITHUB_TOKEN, and this app is that identity.
       - name: Mint an installation token for the drift bot
         id: app-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
         with:
           app-id: ${{ secrets.DRIFT_APP_ID }}
           private-key: ${{ secrets.DRIFT_APP_PRIVATE_KEY }}
 
       - name: Open PR if models changed
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
         with:
           token: ${{ steps.app-token.outputs.token }}
           branch: bot/spec-drift
@@ -58,16 +111,16 @@ jobs:
           body: |
             Automated regeneration from https://api.themeparks.wiki/docs/v1.yaml
 
-            - regenerate: ${{ steps.regen.outcome }}
-            - live smoke tests: ${{ steps.smoke.outcome || 'skipped (regenerate failed)' }}
+            - regenerate: ${{ needs.regenerate.outputs.regen }}
+            - live smoke tests: ${{ needs.regenerate.outputs.smoke || 'skipped (regenerate failed)' }}
 
             A regenerate failure means the upstream contract changed in a way
             this client cannot absorb automatically. Do not merge until green.
           add-paths: |
             themeparks/_generated/models.py
       - name: Open issue if regeneration failed
-        if: steps.regen.outcome == 'failure'
-        uses: JasonEtco/create-an-issue@v2
+        if: needs.regenerate.outputs.regen == 'failure'
+        uses: JasonEtco/create-an-issue@1b14a70e4d8dc185e5cc76d3bec9eab20257b2c5 # v2
         env:
           GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
         with:
@@ -75,17 +128,17 @@ jobs:
           update_existing: true
 
       - name: Open issue if smoke tests failed
-        if: steps.smoke.outcome == 'failure'
-        uses: JasonEtco/create-an-issue@v2
+        if: needs.regenerate.outputs.smoke == 'failure'
+        uses: JasonEtco/create-an-issue@1b14a70e4d8dc185e5cc76d3bec9eab20257b2c5 # v2
         env:
           GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
         with:
           filename: .github/SMOKE_FAILURE.md
 
-      # The job must go red when regeneration did, or a silent failure is just
+      # The run must go red when regeneration did, or a silent failure is just
       # a green tick with a stale client behind it.
       - name: Fail the run if regeneration failed
-        if: steps.regen.outcome == 'failure'
+        if: needs.regenerate.outputs.regen == 'failure'
         run: |
           echo "::error::Model regeneration failed — upstream contract changed."
           exit 1
