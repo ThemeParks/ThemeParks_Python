@@ -1555,6 +1555,14 @@ class ParkSchedule(ApiModel):
     """
     Entity timezone
     """
+    closedForSeason: bool | None = None
+    """
+    True when the park is closed between seasons: it was open within the past 12 months, last opened more than 14 days ago, and publishes no opening hours for the next 30 days. False when the park has published no reopening day and was open at this time last year, because then its hours may be missing rather than its season over. Only on a park, in the upcoming-hours response, never for a requested month.
+    """
+    reopensOn: date_aliased | None = None
+    """
+    The first day the park is due to open again, in the park's own timezone, when closedForSeason is true and the park has published one. Null otherwise.
+    """
     schedule: list[ScheduleEntry] | None = None
 
 
@@ -1574,6 +1582,14 @@ class EntityScheduleResponse(ApiModel):
     timezone: str | None = None
     """
     Entity timezone
+    """
+    closedForSeason: bool | None = None
+    """
+    True when the park is closed between seasons: it was open within the past 12 months, last opened more than 14 days ago, and publishes no opening hours for the next 30 days. False when the park has published no reopening day and was open at this time last year, because then its hours may be missing rather than its season over. Only on a park, in the upcoming-hours response, never for a requested month.
+    """
+    reopensOn: date_aliased | None = None
+    """
+    The first day the park is due to open again, in the park's own timezone, when closedForSeason is true and the park has published one. Null otherwise.
     """
     schedule: list[ScheduleEntry] | None = None
     parks: list[ParkSchedule] | None = None
